@@ -344,26 +344,35 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
     ? data.content
     : [{ type: 'text' as const, text: revision.text }]
   return (
-    <UserStyleBubble
-      node={node}
-      renderSlotChain={renderSlotChain}
-      content={content}
-      interactive
-      renderFactorySlot={renderFactorySlot}
-      loadImage={loadImage}
-      batchStart={node.kind === 'steering' && node.data.batchStart === true}
-      {...data.referenceLabels === undefined ? {} : { referenceLabels: data.referenceLabels }}
-      {...data.skillNames === undefined ? {} : { skillNames: data.skillNames }}
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          time={data.time}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
+    <>
+      {revision === undefined ? null : (
+        <span
+          role="note"
+          title={revision.original}
+          style={{ color: 'var(--dsw-alias-label-tertiary)', fontSize: 11, lineHeight: '16px' }}
+        >✎</span>
       )}
-    />
+      <UserStyleBubble
+        node={node}
+        renderSlotChain={renderSlotChain}
+        content={content}
+        interactive
+        renderFactorySlot={renderFactorySlot}
+        loadImage={loadImage}
+        batchStart={node.kind === 'steering' && node.data.batchStart === true}
+        {...data.referenceLabels === undefined ? {} : { referenceLabels: data.referenceLabels }}
+        {...data.skillNames === undefined ? {} : { skillNames: data.skillNames }}
+        actions={text => (
+          <MessageIconActions
+            text={text}
+            time={data.time}
+            clock="start"
+            className={css.actions}
+            t={t}
+          />
+        )}
+      />
+    </>
   )
 })
 

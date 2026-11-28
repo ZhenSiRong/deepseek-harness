@@ -4,7 +4,7 @@ import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { Session, SessionId, foldSurface } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { revisionMessageProjection } from '../src/projection.ts'
-import { reviseMessage } from '../src/index.ts'
+import { reviseMessage, undoRevision } from '../src/index.ts'
 
 const definitions = [revisionMessageProjection]
 const contexts: Context[] = []
@@ -96,5 +96,15 @@ describe('human message revisions', () => {
     expect(reviseMessage(session, source.seq, [{ type: 'text', text: 'x' }])).toEqual({
       rejection: `Seq ${source.seq} is no longer on the model-visible surface`,
     })
+  })
+
+  it('restores the content the latest rewrite replaced', () => {
+    const session = createSession('rewrite-undo')
+    const source = appendUser(session, 'original text')
+    reviseMessage(session, source.seq, [{ type: 'text', text: 'rewritten' }])
+    expect(session.deriveMessages()[0]?.content).toEqual([{ type: 'text', text: 'rewritten' }])
+    expect(undoRevision(session, source.seq)).toEqual({ restored: source.seq })
+    expect(session.deriveMessages()[0]?.content).toEqual([{ type: 'text', text: 'original text' }])
+    expect(undoRevision(session, source.seq)).toEqual({ restored: source.seq })
   })
 })

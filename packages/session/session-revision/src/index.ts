@@ -96,6 +96,38 @@ export function reviseMessage(
   return { revised: target }
 }
 
+/**
+ * Restore the content one earlier revision replaced.
+ * @param session - live Session whose log holds the revision.
+ * @param target - sequence whose most recent revision should be undone.
+ * @returns the restored sequence, or the reason there is nothing to undo.
+ */
+export function undoRevision(
+  session: Session,
+  target: RevisionTarget,
+): { readonly restored: RevisionTarget } | { readonly rejection: string } {
+  for (let seq = session.seq - 1; seq >= 0; seq--) {
+    const event = session.eventAt(seq as RevisionTarget)
+    if (event?.type !== 'revision/apply' || event.data.targetSeq !== target) continue
+    const outcome = reviseMessage(session, target, event.data.replaced)
+    return 'rejection' in outcome ? outcome : { restored: target }
+  }
+  return { rejection: `Message ${target} has no revision to undo` }
+}
+
+/** Resolve a command word into a target sequence, or the reason it is unusable. */
+function resolveTarget(invocation: CommandInvocation): { readonly target: RevisionTarget | 'last' } | { readonly rejection: string } {
+  const input = invocation.rawInput.trim()
+  const separator = input.indexOf(' ')
+  const word = separator === -1 ? input : input.slice(0, separator)
+  if (word === '' || word === 'last') return { target: 'last' }
+  const target = Number(word)
+  if (!Number.isSafeInteger(target) || target < 0) {
+    return { rejection: 'Use <seq> or last' }
+  }
+  return { target: target as RevisionTarget }
+}
+
 /** Parsed `/rewrite` arguments, or the reason the arguments are unusable. */
 type RewriteArguments =
   | { readonly target: RevisionTarget | 'last'; readonly content: RevisionContent }
@@ -144,6 +176,27 @@ export async function apply(ctx: Context): Promise<void> {
       return 'rejection' in outcome
         ? { kind: 'error', text: outcome.rejection }
         : { kind: 'success', text: `Rewrote message ${resolved}` }
+    },
+  })
+
+  ctx.commands.register({
+    definitionId: CommandDefinitionId('@deepseek-ai/dsh-session-revision-undo'),
+    name: 'unrewrite',
+    description: 'Restore the content the latest rewrite of one message replaced',
+    input: { hint: '<seq|last>' },
+    handler: (invocation: CommandInvocation): CommandResult => {
+      const agent = invocation.agent
+      if (agent.status !== 'idle') return { kind: 'error', text: 'Only an idle agent can revise history' }
+      const session = agent.session
+      const resolvedWord = resolveTarget(invocation)
+      if ('rejection' in resolvedWord) return { kind: 'error', text: resolvedWord.rejection }
+      const target: RevisionTarget = resolvedWord.target === 'last'
+        ? (session.surface.nodes.at(-1) ?? 0) as RevisionTarget
+        : resolvedWord.target
+      const outcome = undoRevision(session, target)
+      return 'rejection' in outcome
+        ? { kind: 'error', text: outcome.rejection }
+        : { kind: 'success', text: `Restored message ${target}` }
     },
   })
 }
