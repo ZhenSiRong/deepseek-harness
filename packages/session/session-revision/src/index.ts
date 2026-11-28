@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
+import type { Session } from '@deepseek-ai/dsh-session'
 import { revisionMessageProjection } from './projection.ts'
 import type { RevisionContent, RevisionTarget, RevisionView } from './types.ts'
 
@@ -66,6 +67,35 @@ function plainText(content: RevisionContent): string {
   return parts.join('\n')
 }
 
+/**
+ * Install one revision of an existing conversation message.
+ *
+ * The caller owns the authority decision; this function owns the durable shape:
+ * an idle-only, human-authored replacement whose target must be a current
+ * `user/message` or `assistant/message` node.
+ * @param session - live Session whose log receives the revision.
+ * @param target - sequence of the message-producing event to revise.
+ * @param content - replacement content blocks.
+ * @returns the target sequence, or the reason the revision is unusable.
+ */
+export function reviseMessage(
+  session: Session,
+  target: RevisionTarget,
+  content: RevisionContent,
+): { readonly revised: RevisionTarget } | { readonly rejection: string } {
+  if (!session.surface.nodes.includes(target)) {
+    return { rejection: `Seq ${target} is no longer on the model-visible surface` }
+  }
+  const event = session.eventAt(target)
+  if (event === undefined) return { rejection: `No message at seq ${target}` }
+  if (event.type !== 'user/message' && event.type !== 'assistant/message') {
+    return { rejection: `Seq ${target} is not a revisable conversation message` }
+  }
+  const replaced = event.type === 'user/message' ? event.data.content : event.data.message.content
+  session.append('revision/apply', { targetSeq: target, content, replaced })
+  return { revised: target }
+}
+
 /** Parsed `/rewrite` arguments, or the reason the arguments are unusable. */
 type RewriteArguments =
   | { readonly target: RevisionTarget | 'last'; readonly content: RevisionContent }
@@ -110,18 +140,10 @@ export async function apply(ctx: Context): Promise<void> {
       const resolved: RevisionTarget = parsed.target === 'last'
         ? (session.surface.nodes.at(-1) ?? 0) as RevisionTarget
         : parsed.target
-      const target = session.eventAt(resolved)
-      if (target === undefined) return { kind: 'error', text: `No message at seq ${resolved}` }
-      if (target.type !== 'user/message' && target.type !== 'assistant/message') {
-        return { kind: 'error', text: `Seq ${resolved} is not a revisable conversation message` }
-      }
-      const replaced = target.type === 'user/message' ? target.data.content : target.data.message.content
-      session.append('revision/apply', {
-        targetSeq: resolved,
-        content: parsed.content,
-        replaced,
-      })
-      return { kind: 'success', text: `Rewrote message ${resolved}` }
+      const outcome = reviseMessage(session, resolved, parsed.content)
+      return 'rejection' in outcome
+        ? { kind: 'error', text: outcome.rejection }
+        : { kind: 'success', text: `Rewrote message ${resolved}` }
     },
   })
 }
