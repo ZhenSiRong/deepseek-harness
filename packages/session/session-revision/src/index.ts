@@ -68,7 +68,7 @@ function plainText(content: RevisionContent): string {
 
 /** Parsed `/rewrite` arguments, or the reason the arguments are unusable. */
 type RewriteArguments =
-  | { readonly target: RevisionTarget; readonly content: RevisionContent }
+  | { readonly target: RevisionTarget | 'last'; readonly content: RevisionContent }
   | { readonly rejection: string }
 
 /** Parse `/<seq> <text>` into its target and replacement content. */
@@ -76,11 +76,16 @@ function parseArguments(invocation: CommandInvocation): RewriteArguments {
   const input = invocation.rawInput.trim()
   const separator = input.indexOf(' ')
   if (separator === -1) return { rejection: 'Usage: /rewrite <seq> <text>' }
-  const target = Number(input.slice(0, separator))
+  const word = input.slice(0, separator)
   const text = input.slice(separator + 1)
-  if (!Number.isSafeInteger(target) || target < 0) return { rejection: 'The message seq must be a non-negative integer' }
   if (text.trim() === '') return { rejection: 'The replacement text must not be empty' }
-  return { target: target as RevisionTarget, content: [{ type: 'text', text }] as RevisionContent }
+  const content = [{ type: 'text', text }] as RevisionContent
+  if (word === 'last') return { target: 'last', content }
+  const target = Number(word)
+  if (!Number.isSafeInteger(target) || target < 0) {
+    return { rejection: 'Use /rewrite <seq> <text> or /rewrite last <text>' }
+  }
+  return { target: target as RevisionTarget, content }
 }
 
 /**
@@ -95,24 +100,28 @@ export async function apply(ctx: Context): Promise<void> {
     definitionId: CommandDefinitionId('@deepseek-ai/dsh-session-revision'),
     name: 'rewrite',
     description: 'Rewrite one existing message in the current conversation',
-    input: { hint: '<seq> <text>' },
+    input: { hint: '<seq|last> <text>' },
     handler: (invocation: CommandInvocation): CommandResult => {
       const agent = invocation.agent
       if (agent.status !== 'idle') return { kind: 'error', text: 'Only an idle agent can revise history' }
       const parsed = parseArguments(invocation)
       if ('rejection' in parsed) return { kind: 'error', text: parsed.rejection }
-      const target = agent.session.eventAt(parsed.target)
-      if (target === undefined) return { kind: 'error', text: `No message at seq ${parsed.target}` }
+      const session = agent.session
+      const resolved: RevisionTarget = parsed.target === 'last'
+        ? (session.surface.nodes.at(-1) ?? 0) as RevisionTarget
+        : parsed.target
+      const target = session.eventAt(resolved)
+      if (target === undefined) return { kind: 'error', text: `No message at seq ${resolved}` }
       if (target.type !== 'user/message' && target.type !== 'assistant/message') {
-        return { kind: 'error', text: `Seq ${parsed.target} is not a revisable conversation message` }
+        return { kind: 'error', text: `Seq ${resolved} is not a revisable conversation message` }
       }
       const replaced = target.type === 'user/message' ? target.data.content : target.data.message.content
-      agent.session.append('revision/apply', {
-        targetSeq: parsed.target,
+      session.append('revision/apply', {
+        targetSeq: resolved,
         content: parsed.content,
         replaced,
       })
-      return { kind: 'success', text: `Rewrote message ${parsed.target}` }
+      return { kind: 'success', text: `Rewrote message ${resolved}` }
     },
   })
 }
