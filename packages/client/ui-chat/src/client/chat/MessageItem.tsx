@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react'
+import type {} from '../contract/revision-view.ts'
 import type { ReactNode } from 'react'
 import type { PendingSubmission } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { PropsRenderFactories, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
@@ -330,17 +331,23 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
  * bubble without asking for it.
  */
 export const UserMessageNodeView = memo(function UserMessageNodeView({
-  node, renderFactorySlot, loadImage, renderSlotChain, t,
+  node, renderFactorySlot, loadImage, renderSlotChain, t, useProjection,
 }: ChatNodeViewProps<'user' | 'steering'> & {
   /** Bound by the `user` keyed registration, the only entry that declares the seat. */
   renderSlotChain: PropsRenderSlots<'conversation.chat.user.before'>['renderSlotChain']
 }) {
   const data = node.data
+  // The model reads the revised text at this message's own position; the row
+  // shows the same text so the transcript never disagrees with the request.
+  const revision = useProjection('revision', view => view?.[String(data.seq)] ?? undefined) ?? undefined
+  const content = revision === undefined
+    ? data.content
+    : [{ type: 'text' as const, text: revision.text }]
   return (
     <UserStyleBubble
       node={node}
       renderSlotChain={renderSlotChain}
-      content={data.content}
+      content={content}
       interactive
       renderFactorySlot={renderFactorySlot}
       loadImage={loadImage}

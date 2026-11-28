@@ -360,6 +360,10 @@
     - id: command-compact
       name: '@deepseek-ai/dsh-command-compact'
 
+    # Human `/rewrite`: durable, model-visible revision of one existing message.
+    - id: session-revision
+      name: '@deepseek-ai/dsh-session-revision'
+
     - id: subagent
       name: '@deepseek-ai/dsh-subagent'
 
