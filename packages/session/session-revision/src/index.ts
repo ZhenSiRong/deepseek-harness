@@ -15,6 +15,8 @@ import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
 import type { Session } from '@deepseek-ai/dsh-session'
+import { toolPairingBalancedAfter, toolPairingBalancedBefore } from '@deepseek-ai/dsh-compaction'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { revisionMessageProjection } from './projection.ts'
 import type { RevisionContent, RevisionTarget, RevisionView } from './types.ts'
 
@@ -97,6 +99,42 @@ export function reviseMessage(
 }
 
 /**
+ * Drop one contiguous range of the model-visible history.
+ *
+ * The range leaves the surface and a single placeholder message takes its place,
+ * because a replacement must have a body. Both cut boundaries must be tool-pairing
+ * balanced: a replacement that splits a call from its result is refused instead of
+ * repaired, since repairing writes a tool outcome that never happened.
+ * @param session - live Session whose log receives the replacement.
+ * @param start - first surface sequence to drop.
+ * @param end - last surface sequence to drop.
+ * @returns the dropped range, or the reason it cannot be dropped.
+ */
+export function hideRange(
+  session: Session,
+  start: RevisionTarget,
+  end: RevisionTarget,
+): { readonly hidden: number } | { readonly rejection: string } {
+  const nodes = session.surface.nodes
+  const startIdx = nodes.indexOf(start)
+  const endIdx = nodes.indexOf(end)
+  if (startIdx === -1 || endIdx === -1) return { rejection: 'Both bounds must be on the model-visible surface' }
+  if (startIdx > endIdx) return { rejection: 'The start bound must not follow the end bound' }
+  if (!toolPairingBalancedBefore(session, start) || !toolPairingBalancedAfter(session, end)) {
+    return { rejection: 'That range splits a tool call from its result; delete the whole step instead' }
+  }
+  const shadowedSeqs = nodes.slice(startIdx, endIdx + 1)
+  session.append('user/message', createUserMessage({
+    content: [{ type: 'text', text: '[earlier history removed by the user]' }],
+    source: { kind: 'user' },
+  }), {
+    surfaceOp: { op: 'replace', startSeq: start, endSeq: end },
+    sourceEventSeqs: [...shadowedSeqs],
+  })
+  return { hidden: shadowedSeqs.length }
+}
+
+/**
  * Restore the content one earlier revision replaced.
  * @param session - live Session whose log holds the revision.
  * @param target - sequence whose most recent revision should be undone.
@@ -176,6 +214,28 @@ export async function apply(ctx: Context): Promise<void> {
       return 'rejection' in outcome
         ? { kind: 'error', text: outcome.rejection }
         : { kind: 'success', text: `Rewrote message ${resolved}` }
+    },
+  })
+
+  ctx.commands.register({
+    definitionId: CommandDefinitionId('@deepseek-ai/dsh-session-revision-hide'),
+    name: 'hide',
+    description: 'Drop a contiguous range of history from what the model reads',
+    input: { hint: '<startSeq> <endSeq>' },
+    handler: (invocation: CommandInvocation): CommandResult => {
+      const agent = invocation.agent
+      if (agent.status !== 'idle') return { kind: 'error', text: 'Only an idle agent can revise history' }
+      const words = invocation.rawInput.trim().split(/\s+/)
+      const start = Number(words[0])
+      const endWord = words[1] === 'last' ? Number.NaN : Number(words[1])
+      if (!Number.isSafeInteger(start) || start < 0) return { kind: 'error', text: 'Usage: /hide <startSeq> <endSeq|last>' }
+      const nodes = agent.session.surface.nodes
+      const end = words[1] === 'last' ? (nodes.at(-1) ?? 0) : endWord
+      if (!Number.isSafeInteger(end) || end < 0) return { kind: 'error', text: 'Usage: /hide <startSeq> <endSeq|last>' }
+      const outcome = hideRange(agent.session, start as RevisionTarget, end as RevisionTarget)
+      return 'rejection' in outcome
+        ? { kind: 'error', text: outcome.rejection }
+        : { kind: 'success', text: `Dropped ${outcome.hidden} history items` }
     },
   })
 

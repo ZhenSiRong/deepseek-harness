@@ -4,7 +4,7 @@ import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { Session, SessionId, foldSurface } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { revisionMessageProjection } from '../src/projection.ts'
-import { reviseMessage, undoRevision } from '../src/index.ts'
+import { hideRange, reviseMessage, undoRevision } from '../src/index.ts'
 
 const definitions = [revisionMessageProjection]
 const contexts: Context[] = []
@@ -106,5 +106,26 @@ describe('human message revisions', () => {
     expect(undoRevision(session, source.seq)).toEqual({ restored: source.seq })
     expect(session.deriveMessages()[0]?.content).toEqual([{ type: 'text', text: 'original text' }])
     expect(undoRevision(session, source.seq)).toEqual({ restored: source.seq })
+  })
+
+  it('drops a contiguous range and replaces it with one placeholder message', () => {
+    const session = createSession('rewrite-hide')
+    const first = appendUser(session, 'one')
+    appendUser(session, 'two')
+    const last = appendUser(session, 'three')
+    expect(session.deriveMessages()).toHaveLength(3)
+    const outcome = hideRange(session, first.seq, last.seq)
+    expect(outcome).toEqual({ hidden: 3 })
+    const visible = session.deriveMessages()
+    expect(visible).toHaveLength(1)
+    expect(visible[0]?.content).toEqual([{ type: 'text', text: '[earlier history removed by the user]' }])
+  })
+
+  it('refuses a range bound that is not on the surface', () => {
+    const session = createSession('rewrite-hide-rejects')
+    const source = appendUser(session, 'only')
+    expect(hideRange(session, source.seq, 99 as never)).toEqual({
+      rejection: 'Both bounds must be on the model-visible surface',
+    })
   })
 })
