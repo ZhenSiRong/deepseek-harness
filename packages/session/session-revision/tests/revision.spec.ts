@@ -159,4 +159,45 @@ describe('human message revisions', () => {
     const outcome = reviseAs(session, 'assistant', user.seq, [{ type: 'text', text: 'x' }])
     expect('rejection' in outcome && outcome.rejection).toMatch(/is a user message, not a assistant message/)
   })
+
+  it('splices a correction at any offset inside the reasoning', () => {
+    const session = createSession('rewrite-offset')
+    const assistant = session.append('assistant/message', {
+      turn: 1,
+      step: 1,
+      message: createAssistantMessage({
+        content: [
+          { type: 'reasoning', text: 'AAAABBBB' },
+          { type: 'text', text: 'answer' },
+        ],
+        source: { provider: 'test', model: 'test' },
+      }),
+      stream: { time0: 0, index: 0, dt: [], texts: ['answer'] },
+    }, { surfaceOp: 'append' })
+    reviseAs(session, 'assistant', assistant.seq, [{ type: 'text', text: 'answer' }], [{ at: 4, text: 'MID' }])
+    const reasoning = (session.deriveMessages()[0]?.content ?? []).find(block => block.type === 'reasoning')
+    expect(reasoning?.text).toBe('AAAA[人工更正 · 你] MID BBBB')
+  })
+
+  it('splices only the first reasoning block so a correction is not repeated', () => {
+    const session = createSession('rewrite-multi')
+    const assistant = session.append('assistant/message', {
+      turn: 1,
+      step: 1,
+      message: createAssistantMessage({
+        content: [
+          { type: 'reasoning', text: 'first' },
+          { type: 'reasoning', text: 'second' },
+          { type: 'text', text: 'answer' },
+        ],
+        source: { provider: 'test', model: 'test' },
+      }),
+      stream: { time0: 0, index: 0, dt: [], texts: ['answer'] },
+    }, { surfaceOp: 'append' })
+    reviseAs(session, 'assistant', assistant.seq, [{ type: 'text', text: 'answer' }], [{ at: 0, text: 'X' }])
+    const blocks = session.deriveMessages()[0]?.content ?? []
+    const reasonings = blocks.filter(block => block.type === 'reasoning').map(block => block.text)
+    expect(reasonings[0]).toBe('[人工更正 · 你] X first')
+    expect(reasonings[1]).toBe('second')
+  })
 })

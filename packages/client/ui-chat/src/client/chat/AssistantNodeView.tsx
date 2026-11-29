@@ -25,16 +25,30 @@ export const AssistantNodeView = memo(function AssistantNodeView({
 }: AssistantNodeViewProps) {
   const [draft, setDraft] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
-  const reasoningText = node.data.blocks
-    .filter(block => block.kind === 'reasoning')
-    .map(block => block.text)
-    .join('\n')
-  const submitCorrection = useCallback((at: number) => {
-    if (draft === undefined || draft.trim() === '' || node.data.finalNode === undefined) return
-    void annotateReasoning(node.data.finalNode.seq, at, draft.trim())
+  const reasoningText = node.data.blocks.find(block => block.kind === 'reasoning')?.text ?? ''
+  const submitCorrection = useCallback((edited: string) => {
+    if (node.data.finalNode === undefined) return
+    const before = reasoningText
+    let prefix = 0
+    while (prefix < before.length && prefix < edited.length && before[prefix] === edited[prefix]) prefix++
+    let suffix = 0
+    while (suffix < before.length - prefix && suffix < edited.length - prefix
+      && before[before.length - 1 - suffix] === edited[edited.length - 1 - suffix]) suffix++
+    const removed = before.slice(prefix, before.length - suffix)
+    const inserted = edited.slice(prefix, edited.length - suffix)
+    if (removed !== '') {
+      setFailure('Reasoning edits can only insert text; delete nothing and retry.')
+      return
+    }
+    if (inserted.trim() === '') {
+      setFailure('Nothing was inserted.')
+      return
+    }
+    void annotateReasoning(node.data.finalNode.seq, prefix, inserted.trim())
       .then(() => { setDraft(undefined); setFailure(undefined) })
       .catch((error: unknown) => { setFailure(error instanceof Error ? error.message : String(error)) })
-  }, [annotateReasoning, node.data.finalNode, draft])
+  }, [annotateReasoning, node.data.finalNode, reasoningText])
+
   const { getTriggerProps } = useContextMenu()
   const getFileTriggerProps = useCallback((path: string) => getTriggerProps(() => ({
     kind: 'file', value: { sessionId, path: resolveFilePath(path) },
@@ -80,30 +94,34 @@ export const AssistantNodeView = memo(function AssistantNodeView({
           <button
             type="button"
             title="Edit reasoning"
-            onClick={() => { setDraft(draft === undefined ? '' : undefined) }}
+            onClick={() => { setDraft(draft === undefined ? reasoningText : undefined) }}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dsw-alias-label-tertiary)', fontSize: 11, lineHeight: '16px' }}
           >{draft === undefined ? '✎' : '×'}</button>
         </div>
       )}
       {draft === undefined ? null : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
           <textarea
             autoFocus
             value={draft}
-            placeholder="Correction text"
             onChange={(event) => { setDraft(event.target.value) }}
+            spellCheck={false}
             style={{
-              width: '100%', minHeight: 56, resize: 'vertical', padding: '6px 8px',
+              width: '100%', minHeight: 132, resize: 'vertical', padding: '8px 10px',
               borderRadius: 6, border: '1px solid var(--dsw-alias-border-l2)',
               background: 'var(--dsw-alias-bg-layer-1)', color: 'var(--dsw-alias-label-primary)',
-              font: 'inherit', fontSize: 13,
+              font: '12px/18px ui-monospace, SFMono-Regular, Menlo, monospace',
             }}
           />
-          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-            <button type="button" title="Insert at the start of the reasoning" onClick={() => { submitCorrection(0) }}
-              style={{ cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l2)', background: 'none', borderRadius: 6, padding: '2px 8px', color: 'var(--dsw-alias-label-secondary)' }}>↑</button>
-            <button type="button" title="Insert at the end of the reasoning" onClick={() => { submitCorrection(reasoningText.length) }}
-              style={{ cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l2)', background: 'none', borderRadius: 6, padding: '2px 8px', color: 'var(--dsw-alias-label-secondary)' }}>↓</button>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <span style={{ color: 'var(--dsw-alias-label-tertiary)', fontSize: 12 }}>
+              Type anywhere; the diff is inserted there with an attribution marker.
+            </span>
+            <span style={{ flex: 1 }} />
+            <button type="button" onClick={() => { setDraft(undefined); setFailure(undefined) }}
+              style={{ cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l2)', background: 'none', borderRadius: 6, padding: '2px 10px', color: 'var(--dsw-alias-label-secondary)' }}>Cancel</button>
+            <button type="button" onClick={() => { submitCorrection(draft ?? '') }}
+              style={{ cursor: 'pointer', border: 'none', borderRadius: 6, padding: '2px 10px', background: 'var(--dsw-alias-brand-primary)', color: 'var(--dsw-alias-bg-base)' }}>Save</button>
           </div>
           {failure === undefined ? null : (
             <span style={{ color: 'var(--dsw-alias-state-error-primary)', fontSize: 12 }}>{failure}</span>

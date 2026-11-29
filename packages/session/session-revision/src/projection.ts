@@ -34,18 +34,20 @@ function splice(text: string, inject: ReasoningInject): string {
   return `${text.slice(0, at)}${INJECT_MARKER} ${inject.text} ${text.slice(at)}`
 }
 
-/** Content with human corrections spliced into its reasoning blocks. */
+/**
+ * Content with human corrections spliced into the first reasoning block.
+ *
+ * The transcript edits one reasoning text, so one block carries every correction;
+ * splicing into every block would repeat the same sentence several times.
+ */
 function applyInjects(content: Message['content'], injects: readonly ReasoningInject[]): Message['content'] {
   if (injects.length === 0) return content
   const spliceAll = (text: string): string => injects.reduce(splice, text)
-  let spliced = false
-  const next = content.map((block) => {
-    if (block.type !== 'reasoning') return block
-    spliced = true
-    return { ...block, text: spliceAll(block.text) }
-  })
-  if (spliced) return next
-  return [{ type: 'reasoning', text: spliceAll('') }, ...next]
+  const first = content.findIndex(block => block.type === 'reasoning')
+  if (first === -1) return [{ type: 'reasoning', text: spliceAll('') }, ...content]
+  return content.map((block, index) => index === first && block.type === 'reasoning'
+    ? { ...block, text: spliceAll(block.text) }
+    : block)
 }
 
 /**
