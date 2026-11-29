@@ -66,7 +66,10 @@ export function registerChatNodeRenderers(
       resolveFilePath: sessionFilePath(ctx, sessionId),
       fileMentions: (owner, getFileTriggerProps) => ctx.get('chatFileMentions')?.forClosing(owner, sessionId, getFileTriggerProps),
       annotateReasoning: async (seq, at, text) => {
-        const outcome = await ctx.remote.commands.execute(sessionId, `/think ${seq} ${at} ${text}`, [])
+        // Optional service: a profile without the command executor keeps Chat working.
+        const commands = ctx.get('remote.commands')
+        if (commands === undefined) throw new Error('Editing reasoning needs the command executor')
+        const outcome = await commands.execute(sessionId, `/think ${seq} ${at} ${text}`, [])
         if (!outcome.ok) throw new Error(outcome.error.message)
       },
     }),
