@@ -18,7 +18,19 @@ Text revision is silent to the model. Reasoning injection is attributed: every i
 
 ## Model Experience
 
-A revision changes one message's content tokens and nothing else: message count, role order, tool-call pairing, and the request header are untouched, so the prompt prefix before the revised message stays identical and the KV cache is reused up to that point. `/hide` is the exception: it replaces a range with one placeholder message, shortening the request and invalidating the cache from the cut onward, exactly like a compaction checkpoint.
+### Revised message text
+
+#### What the model sees
+
+The target message carries the replacement content at its original position: same role, same identity, same neighbours. Non-text blocks (tool calls, images) are preserved. A reasoning correction appears inside that message's first reasoning block, prefixed with the attribution marker.
+
+#### Token effect
+
+The revision replaces the original text tokens of one message; every other message and tool block keeps its count. A reasoning correction adds its own text plus the marker. A `/hide` range collapses to one placeholder message, so it removes tokens for the whole range.
+
+#### KV Cache effect
+
+A text revision changes the request at the revised message, so provider cache reuse ends there and resumes after it. `/hide` shortens the request at the cut, so every later token misses the cache, exactly as a compaction checkpoint does.
 
 ## Known Limitations and Deferred Work
 
