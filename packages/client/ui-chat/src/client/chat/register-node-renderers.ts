@@ -65,6 +65,10 @@ export function registerChatNodeRenderers(
       hooks: { presentation },
       resolveFilePath: sessionFilePath(ctx, sessionId),
       fileMentions: (owner, getFileTriggerProps) => ctx.get('chatFileMentions')?.forClosing(owner, sessionId, getFileTriggerProps),
+      annotateReasoning: async (seq, at, text) => {
+        const outcome = await ctx.remote.commands.execute(sessionId, `/think ${seq} ${at} ${text}`, [])
+        if (!outcome.ok) throw new Error(outcome.error.message)
+      },
     }),
   }, AssistantNodeView))
   ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({
