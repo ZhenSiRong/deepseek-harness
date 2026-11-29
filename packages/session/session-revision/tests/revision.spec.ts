@@ -52,7 +52,7 @@ describe('human message revisions', () => {
         content: [{ type: 'text', text: 'plan: A, B, C' }],
         source: { provider: 'test', model: 'test' },
       }),
-      stream: { time0: 0, index: 0, dt: [], texts: ['plan: A, B, C'] },
+      stream: [{ type: 'text-chunks', time0: 0, index: 0, dt: [], texts: ['plan: A, B, C'] }],
     }, { surfaceOp: 'append' })
     const message = assistant.data.message
     const outcome = reviseMessage(session, assistant.seq, [{ type: 'text', text: 'plan: A, B, C, D' }])
@@ -141,7 +141,7 @@ describe('human message revisions', () => {
         ],
         source: { provider: 'test', model: 'test' },
       }),
-      stream: { time0: 0, index: 0, dt: [], texts: ['hello'] },
+      stream: [{ type: 'text-chunks', time0: 0, index: 0, dt: [], texts: ['hello'] }],
     }, { surfaceOp: 'append' })
     const outcome = reviseAs(session, 'assistant', assistant.seq, [{ type: 'text', text: 'hi 龙炜轩' }], [
       { at: 0, text: 'the user is 龙炜轩; this is established' },
@@ -172,7 +172,7 @@ describe('human message revisions', () => {
         ],
         source: { provider: 'test', model: 'test' },
       }),
-      stream: { time0: 0, index: 0, dt: [], texts: ['answer'] },
+      stream: [{ type: 'text-chunks', time0: 0, index: 0, dt: [], texts: ['answer'] }],
     }, { surfaceOp: 'append' })
     reviseAs(session, 'assistant', assistant.seq, [{ type: 'text', text: 'answer' }], [{ at: 4, text: 'MID' }])
     const reasoning = (session.deriveMessages()[0]?.content ?? []).find(block => block.type === 'reasoning')
@@ -192,7 +192,7 @@ describe('human message revisions', () => {
         ],
         source: { provider: 'test', model: 'test' },
       }),
-      stream: { time0: 0, index: 0, dt: [], texts: ['answer'] },
+      stream: [{ type: 'text-chunks', time0: 0, index: 0, dt: [], texts: ['answer'] }],
     }, { surfaceOp: 'append' })
     reviseAs(session, 'assistant', assistant.seq, [{ type: 'text', text: 'answer' }], [{ at: 0, text: 'X' }])
     const blocks = session.deriveMessages()[0]?.content ?? []
