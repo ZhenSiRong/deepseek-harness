@@ -4,7 +4,7 @@ import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { Session, SessionId, foldSurface } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { revisionMessageProjection } from '../src/projection.ts'
-import { hideRange, reviseMessage, undoRevision } from '../src/index.ts'
+import { hideRange, reviseAs, reviseMessage, undoRevision } from '../src/index.ts'
 
 const definitions = [revisionMessageProjection]
 const contexts: Context[] = []
@@ -127,5 +127,36 @@ describe('human message revisions', () => {
     expect(hideRange(session, source.seq, 99 as never)).toEqual({
       rejection: 'Both bounds must be on the model-visible surface',
     })
+  })
+
+  it('keeps non-text blocks and splices an attributed correction into reasoning', () => {
+    const session = createSession('rewrite-reasoning')
+    const assistant = session.append('assistant/message', {
+      turn: 1,
+      step: 1,
+      message: createAssistantMessage({
+        content: [
+          { type: 'reasoning', text: 'the user has no name' },
+          { type: 'text', text: 'hello' },
+        ],
+        source: { provider: 'test', model: 'test' },
+      }),
+      stream: { time0: 0, index: 0, dt: [], texts: ['hello'] },
+    }, { surfaceOp: 'append' })
+    const outcome = reviseAs(session, 'assistant', assistant.seq, [{ type: 'text', text: 'hi 龙炜轩' }], [
+      { at: 0, text: 'the user is 龙炜轩; this is established' },
+    ])
+    expect('revised' in outcome).toBe(true)
+    const content = session.deriveMessages()[0]?.content ?? []
+    const reasoning = content.find(block => block.type === 'reasoning')
+    expect(reasoning?.text).toContain('[人工更正 · 你] the user is 龙炜轩; this is established')
+    expect(content.filter(block => block.type === 'text')).toEqual([{ type: 'text', text: 'hi 龙炜轩' }])
+  })
+
+  it('refuses a role command aimed at the other role', () => {
+    const session = createSession('rewrite-role')
+    const user = appendUser(session, 'mine')
+    const outcome = reviseAs(session, 'assistant', user.seq, [{ type: 'text', text: 'x' }])
+    expect('rejection' in outcome && outcome.rejection).toMatch(/is a user message, not a assistant message/)
   })
 })

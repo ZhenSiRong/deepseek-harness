@@ -1,12 +1,15 @@
 /**
- * Message projection that makes a revision's content the model-visible content
- * of its target node.
+ * Message projection applying a revision's text and reasoning corrections.
  * @module @deepseek-ai/dsh-session-revision/projection
  */
 
 import type { Message } from '@deepseek-ai/dsh-llm'
 import type { SessionSeq } from '@deepseek-ai/dsh-session/types'
 import type { SessionMessageProjection, SessionMessageProjectionContext } from '@deepseek-ai/dsh-session/surface'
+import type { ReasoningInject } from './types.ts'
+
+/** Attribution marker prefixed to every human correction spliced into reasoning. */
+export const INJECT_MARKER = '[人工更正 · 你]'
 
 /** Base message of one message-producing event, before any projection. */
 function baseMessage(context: SessionMessageProjectionContext, seq: SessionSeq): Message {
@@ -19,8 +22,34 @@ function baseMessage(context: SessionMessageProjectionContext, seq: SessionSeq):
   throw new Error(`revision/apply: target seq ${seq} (${source.type}) holds no user or assistant message`)
 }
 
+/** Content with its text blocks replaced, other blocks kept in place. */
+function replaceTextBlocks(current: Message['content'], replacement: Message['content']): Message['content'] {
+  const kept = current.filter(block => block.type !== 'text')
+  return [...replacement, ...kept]
+}
+
+/** One text splicing, tolerant of an offset recorded against a longer text. */
+function splice(text: string, inject: ReasoningInject): string {
+  const at = Math.min(Math.max(inject.at, 0), text.length)
+  return `${text.slice(0, at)}${INJECT_MARKER} ${inject.text} ${text.slice(at)}`
+}
+
+/** Content with human corrections spliced into its reasoning blocks. */
+function applyInjects(content: Message['content'], injects: readonly ReasoningInject[]): Message['content'] {
+  if (injects.length === 0) return content
+  const spliceAll = (text: string): string => injects.reduce(splice, text)
+  let spliced = false
+  const next = content.map((block) => {
+    if (block.type !== 'reasoning') return block
+    spliced = true
+    return { ...block, text: spliceAll(block.text) }
+  })
+  if (spliced) return next
+  return [{ type: 'reasoning', text: spliceAll('') }, ...next]
+}
+
 /**
- * Apply revision content to its target message while keeping identity intact.
+ * Apply revision text and reasoning corrections to the target message.
  *
  * A revision may rewrite its own earlier revision: the previously projected
  * message, not the base event, is then the content being replaced.
@@ -36,26 +65,16 @@ export const revisionMessageProjection: SessionMessageProjection<'revision/apply
     if (current.role !== 'user' && current.role !== 'assistant') {
       throw new Error(`revision/apply: target seq ${target} holds a "${current.role}" message, which cannot be revised`)
     }
-    return new Map([[target, { ...current, content: event.data.content }]])
+    for (const inject of event.data.injects ?? []) {
+      if (!Number.isSafeInteger(inject.at) || inject.at < 0) {
+        throw new Error(`revision/apply: inject offset ${inject.at} must be a non-negative integer`)
+      }
+      if (inject.text.trim() === '') throw new Error('revision/apply: an injected correction must not be empty')
+    }
+    const content = applyInjects(
+      replaceTextBlocks(current.content, event.data.content),
+      event.data.injects ?? [],
+    )
+    return new Map([[target, { ...current, content }]])
   },
-}
-
-/**
- * Whether a revision may target one current message, and why not when it may not.
- * @param context - history preceding the decision.
- * @param target - candidate target sequence.
- * @returns the current message, or the rejection reason.
- */
-export function revisionTarget(
-  context: SessionMessageProjectionContext,
-  target: SessionSeq,
-): { readonly message: Message } | { readonly rejection: string } {
-  if (!context.nodes.includes(target)) {
-    return { rejection: `revision: seq ${target} is no longer on the model-visible surface` }
-  }
-  const message = context.messages.get(target) ?? baseMessage(context, target)
-  if (message.role !== 'user' && message.role !== 'assistant') {
-    return { rejection: `revision: seq ${target} holds a "${message.role}" message` }
-  }
-  return { message }
 }

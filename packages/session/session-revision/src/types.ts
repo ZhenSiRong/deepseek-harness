@@ -12,6 +12,14 @@ export type RevisionContent = Message['content']
 /** Sequence of the message-producing event a revision targets. */
 export type RevisionTarget = SessionSeq
 
+/** One human correction spliced into a message's reasoning text. */
+export interface ReasoningInject {
+  /** Character offset in the reasoning text at write time. */
+  readonly at: number
+  /** Correction text; the projection prefixes the attribution marker. */
+  readonly text: string
+}
+
 /** One revision as the transcript needs it: replacement text and the text it replaced. */
 export interface RevisionViewEntry {
   /** Text the model reads after the revision. */
@@ -26,20 +34,22 @@ export type RevisionView = Readonly<Record<string, RevisionViewEntry>>
 declare module '@deepseek-ai/dsh-session/types' {
   interface SessionEventMap {
     /**
-     * Replace the content of one current message node with human-authored text.
+     * Replace the text and optionally annotate the reasoning of one current message.
      *
-     * The target keeps its role, identity, source, and surface position; only the
-     * content changes, so every request built after this event reads the revision.
-     * `replaced` preserves the content the revision overwrote.
+     * The target keeps its role, identity, source, and surface position. Non-text
+     * blocks (tool calls, images) are preserved. Each reasoning annotation splices
+     * attributed human text into the reasoning at the offset recorded at write time.
      * @messageProjection
      */
     'revision/apply': {
-      /** Current message-producing event whose content this revision replaces. */
+      /** Current message-producing event whose text this revision replaces. */
       readonly targetSeq: RevisionTarget
-      /** Replacement content. */
+      /** Replacement text blocks. */
       readonly content: RevisionContent
-      /** Content present before this revision, retained for the transcript. */
+      /** Text present before this revision, retained for the transcript and one-step undo. */
       readonly replaced: RevisionContent
+      /** Human corrections spliced into the reasoning, in write order. */
+      readonly injects?: readonly ReasoningInject[]
     }
   }
 }
