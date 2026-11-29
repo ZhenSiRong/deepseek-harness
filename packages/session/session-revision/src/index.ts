@@ -94,6 +94,14 @@ function currentContent(session: Session, seq: RevisionTarget): RevisionContent 
   return []
 }
 
+/** Last message of any role still on the surface. */
+function lastMessage(session: Session): RevisionTarget | undefined {
+  for (const seq of [...session.surface.nodes].reverse()) {
+    if (roleOf(session, seq) !== undefined) return seq
+  }
+  return undefined
+}
+
 /** Last message of one role still on the surface. */
 function lastOfRole(session: Session, role: RevisionRole): RevisionTarget | undefined {
   for (const seq of [...session.surface.nodes].reverse()) {
@@ -303,9 +311,8 @@ export async function apply(ctx: Context): Promise<void> {
       const session = agent.session
       const parsed = parseTarget(invocation.rawInput.trim().split(/\s+/)[0] ?? '')
       if ('rejection' in parsed) return { kind: 'error', text: parsed.rejection }
-      const target = parsed.target === 'last'
-        ? (session.surface.nodes.at(-1) ?? 0) as RevisionTarget
-        : parsed.target
+      const target = parsed.target === 'last' ? lastMessage(session) : parsed.target
+      if (target === undefined) return { kind: 'error', text: 'No message is on the surface' }
       const outcome = undoRevision(session, target)
       return 'rejection' in outcome
         ? { kind: 'error', text: outcome.rejection }

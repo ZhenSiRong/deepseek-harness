@@ -37,17 +37,17 @@ export const AssistantNodeView = memo(function AssistantNodeView({
     const removed = before.slice(prefix, before.length - suffix)
     const inserted = edited.slice(prefix, edited.length - suffix)
     if (removed !== '') {
-      setFailure('Reasoning edits can only insert text; delete nothing and retry.')
+      setFailure(t('message.reasoning.deleteRefused'))
       return
     }
     if (inserted.trim() === '') {
-      setFailure('Nothing was inserted.')
+      setFailure(t('message.reasoning.emptyRefused'))
       return
     }
     void annotateReasoning(node.data.finalNode.seq, prefix, inserted.trim())
       .then(() => { setDraft(undefined); setFailure(undefined) })
       .catch((error: unknown) => { setFailure(error instanceof Error ? error.message : String(error)) })
-  }, [annotateReasoning, node.data.finalNode, reasoningText])
+  }, [annotateReasoning, node.data.finalNode, reasoningText, t])
 
   const { getTriggerProps } = useContextMenu()
   const getFileTriggerProps = useCallback((path: string) => getTriggerProps(() => ({
@@ -93,7 +93,7 @@ export const AssistantNodeView = memo(function AssistantNodeView({
         <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 0 2px' }}>
           <button
             type="button"
-            title="Edit reasoning"
+            title={t('message.reasoning.editTitle')}
             onClick={() => { setDraft(draft === undefined ? reasoningText : undefined) }}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dsw-alias-label-tertiary)', fontSize: 11, lineHeight: '16px' }}
           >{draft === undefined ? '✎' : '×'}</button>
@@ -104,6 +104,7 @@ export const AssistantNodeView = memo(function AssistantNodeView({
           <textarea
             autoFocus
             value={draft}
+            placeholder={t('message.reasoning.placeholder')}
             onChange={(event) => { setDraft(event.target.value) }}
             spellCheck={false}
             style={{
@@ -115,13 +116,13 @@ export const AssistantNodeView = memo(function AssistantNodeView({
           />
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ color: 'var(--dsw-alias-label-tertiary)', fontSize: 12 }}>
-              Type anywhere; the diff is inserted there with an attribution marker.
+              {t('message.reasoning.hint')}
             </span>
             <span style={{ flex: 1 }} />
             <button type="button" onClick={() => { setDraft(undefined); setFailure(undefined) }}
-              style={{ cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l2)', background: 'none', borderRadius: 6, padding: '2px 10px', color: 'var(--dsw-alias-label-secondary)' }}>Cancel</button>
+              style={{ cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l2)', background: 'none', borderRadius: 6, padding: '2px 10px', color: 'var(--dsw-alias-label-secondary)' }}>{t('message.reasoning.cancel')}</button>
             <button type="button" onClick={() => { submitCorrection(draft ?? '') }}
-              style={{ cursor: 'pointer', border: 'none', borderRadius: 6, padding: '2px 10px', background: 'var(--dsw-alias-brand-primary)', color: 'var(--dsw-alias-bg-base)' }}>Save</button>
+              style={{ cursor: 'pointer', border: 'none', borderRadius: 6, padding: '2px 10px', background: 'var(--dsw-alias-brand-primary)', color: 'var(--dsw-alias-bg-base)' }}>{t('message.reasoning.save')}</button>
           </div>
           {failure === undefined ? null : (
             <span style={{ color: 'var(--dsw-alias-state-error-primary)', fontSize: 12 }}>{failure}</span>

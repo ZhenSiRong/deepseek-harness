@@ -212,6 +212,14 @@ export const zh = {
   'json.truncated': '… 已截断，共 {total} 字符',
   'clock.md': '{m}月{d}日',
   'clock.ymd': '{y}年{m}月{d}日',
+  'message.reasoning.editTitle': '编辑思考',
+  'message.reasoning.placeholder': '在这里写要插入的更正内容',
+  'message.reasoning.hint': '在任意位置输入即可，插入处会带人工更正标记',
+  'message.reasoning.cancel': '取消',
+  'message.reasoning.save': '保存',
+  'message.reasoning.edited': '思考已被人工更正',
+  'message.reasoning.deleteRefused': '这里只能插入文字，不能删除',
+  'message.reasoning.emptyRefused': '没有插入任何内容',
 } satisfies Record<string, string>
 
 /** Chat dictionary key union. */
@@ -426,6 +434,14 @@ export const en = {
   'json.truncated': '… truncated, {total} characters total',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<ChatKey, string>
 
 /** Japanese copy, checked against the English keys. */
@@ -637,6 +653,14 @@ export const ja = {
   'json.truncated': '… 省略表示、全{total}文字',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -848,6 +872,14 @@ export const es = {
   'json.truncated': '… truncado, caracteres {total} en total',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -1059,6 +1091,14 @@ export const fr = {
   'json.truncated': '… tronqué, nombre total de caractères {total}',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -1270,6 +1310,14 @@ export const de = {
   'json.truncated': '… gekürzt, {total} Zeichen insgesamt',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -1481,6 +1529,14 @@ export const ru = {
   'json.truncated': '… усечено, всего символов {total}',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -1692,4 +1748,12 @@ export const pt = {
   'json.truncated': '… truncado, {total} caracteres no total',
   'clock.md': '{m}/{d}',
   'clock.ymd': '{y}-{m}-{d}',
+  'message.reasoning.editTitle': 'Edit reasoning',
+  'message.reasoning.placeholder': 'Correction text to insert',
+  'message.reasoning.hint': 'Type anywhere; the inserted text is marked as human-authored',
+  'message.reasoning.cancel': 'Cancel',
+  'message.reasoning.save': 'Save',
+  'message.reasoning.edited': 'Reasoning edited by the user',
+  'message.reasoning.deleteRefused': 'This editor only inserts text; delete nothing and retry',
+  'message.reasoning.emptyRefused': 'Nothing was inserted',
 } satisfies Record<keyof typeof en, string>
